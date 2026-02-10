@@ -4,6 +4,7 @@ export interface Message {
   content: string
   timestamp: Date
   sources?: string[]
+  model?: string
 }
 
 export interface ChatState {

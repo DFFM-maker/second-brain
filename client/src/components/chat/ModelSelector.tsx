@@ -3,14 +3,9 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
 const OLLAMA_MODELS = [
-  'LLAMA3:8B',
-  'MINIMAX-M2:1CLOUD',
-  'MINICPM-V:LATEST',
-  'GLM-4.6:CLOUD',
-  'MISTRAL-7B-INSTRUCT-V0.3-Q5_K_M',
-  'QWEN2.5-CODER:14B-INSTRUCT-Q4_K_M',
-  'QWEN2.5-CODER:7B',
-  'NOMIC-EMBED-TEXT:LATEST',
+  'llama3:8b-instruct',
+  'gpt-4o',
+  'claude-3-5-sonnet',
 ]
 
 interface ModelSelectorProps {
@@ -23,7 +18,6 @@ export function ModelSelector({ value, onChange }: ModelSelectorProps) {
   const [models, setModels] = useState<string[]>(OLLAMA_MODELS)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  // Fetch models from API
   useEffect(() => {
     fetch('/api/models')
       .then(res => res.json())
@@ -35,7 +29,6 @@ export function ModelSelector({ value, onChange }: ModelSelectorProps) {
       .catch(err => console.error('Failed to fetch models:', err))
   }, [])
 
-  // Close on click outside
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -50,18 +43,20 @@ export function ModelSelector({ value, onChange }: ModelSelectorProps) {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg hover:bg-zinc-800 transition-colors text-sm font-medium"
+        className="flex items-center gap-2 px-3 py-1.5 hover:bg-zinc-800/50 rounded-lg transition-colors group"
       >
-        <span className="material-symbols-outlined text-primary !text-[18px]">psychology</span>
-        <span className="text-zinc-200">{value}</span>
+        <div className="flex flex-col items-start leading-none">
+          <span className="text-[9px] text-zinc-500 uppercase font-bold tracking-tighter">Ollama</span>
+          <span className="text-[13px] font-medium text-zinc-200">{value}</span>
+        </div>
         <ChevronDown className={cn(
-          "w-4 h-4 text-zinc-400 transition-transform",
+          "w-3.5 h-3.5 text-zinc-500 transition-transform group-hover:text-zinc-300",
           isOpen && "rotate-180"
         )} />
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 w-80 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl z-50 max-h-80 overflow-y-auto">
+        <div className="absolute bottom-full left-0 mb-2 w-64 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl z-50 overflow-hidden py-1">
           {models.map((model) => (
             <button
               key={model}
@@ -70,8 +65,8 @@ export function ModelSelector({ value, onChange }: ModelSelectorProps) {
                 setIsOpen(false)
               }}
               className={cn(
-                "w-full px-4 py-2.5 text-left text-sm transition-colors hover:bg-zinc-800",
-                value === model && "bg-primary/10 text-primary font-semibold"
+                "w-full px-4 py-2 text-left text-sm transition-colors hover:bg-zinc-800",
+                value === model ? "text-primary font-semibold" : "text-zinc-400"
               )}
             >
               {model}

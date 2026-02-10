@@ -12,7 +12,8 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
     role: 'assistant',
     content: "Welcome. I've indexed your workspace. What would you like to synthesize today?",
     timestamp: new Date(),
-    sources: []
+    sources: [],
+    model: 'llama3:8b'
   }],
   isTyping: false,
 
@@ -48,6 +49,7 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
         content: data.answer,
         timestamp: new Date(),
         sources: data.sources,
+        model: model
       }
 
       set(state => ({ messages: [...state.messages, aiMessage] }))
@@ -110,6 +112,7 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
         content: data.answer,
         timestamp: new Date(),
         sources: data.sources,
+        model: model
       }
 
       set(state => ({ messages: [...state.messages, newMessage] }))
@@ -126,7 +129,8 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
       role: 'assistant',
       content: "Welcome. I've indexed your workspace. What would you like to synthesize today?",
       timestamp: new Date(),
-      sources: []
+      sources: [],
+      model: 'llama3:8b'
     }]
   }),
 }))
