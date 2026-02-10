@@ -4,6 +4,8 @@ import { ChatPage } from "./pages/ChatPage"
 import { LibraryPage } from "./pages/LibraryPage"
 import { APIPage } from "./pages/APIPage"
 import { NeuralMapPage } from "./pages/NeuralMapPage"
+import { LoginPage } from "./pages/LoginPage"
+import { ProtectedRoute } from "./components/auth/ProtectedRoute"
 import { ErrorBoundary } from "./components/ui/ErrorBoundary"
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { KeyboardShortcutsModal } from './components/modals/KeyboardShortcutsModal'
@@ -15,7 +17,15 @@ function AppContent() {
 
   return (
     <Routes>
-      <Route path="/" element={<MainLayout />}>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <MainLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<ChatPage />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="api-management" element={<APIPage />} />

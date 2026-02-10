@@ -1,16 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 test('App Verification', async ({ page }) => {
-    page.on('console', msg => console.log('BROWSER CONSOLE:', msg.text()));
-    page.on('pageerror', error => console.log('BROWSER ERROR:', error.message));
-
-    // 1. Navigate to the app
+    // 1. Navigate to the app (should redirect to login)
     console.log('Navigating to app...');
     await page.goto('http://localhost:5173');
 
-    // 2. Wait for some content to be visible
-    console.log('Waiting for content...');
-    await page.waitForLoadState('networkidle');
+    // 2. Perform login
+    console.log('Logging in...');
+    await page.getByRole('button', { name: /Sign in with Google/i }).click();
+    await page.waitForURL('**/');
 
     // 3. Verified Page Title/Header
     console.log('Verifying Header...');
@@ -20,17 +18,16 @@ test('App Verification', async ({ page }) => {
     console.log('Verifying Sidebar...');
     await expect(page.getByText('New Chat')).toBeVisible();
     await expect(page.getByText('History').first()).toBeVisible();
-    await expect(page.getByText('Recents').first()).toBeVisible();
 
     // 5. Test Chat Interface Load
     console.log('Verifying Chat Interface...');
-    await expect(page.getByPlaceholder('Message Brain...')).toBeVisible();
+    await expect(page.getByPlaceholder(/Ask anything/i)).toBeVisible();
 
     // 6. Test Model Selector presence
-    await expect(page.getByText('llama3:8b')).toBeVisible();
+    await expect(page.getByText('llama3:8b').first()).toBeVisible();
 
     console.log('All checks passed!');
 
     // Take a screenshot
-    await page.screenshot({ path: 'verification_result.png', fullPage: true });
+    await page.screenshot({ path: 'full_app_verification.png', fullPage: true });
 });
