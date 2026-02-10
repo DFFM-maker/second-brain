@@ -1,13 +1,6 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-
 export function LoginForm() {
-  const navigate = useNavigate()
-
   const handleGoogleLogin = () => {
-    localStorage.setItem('token', 'demo-token')
-    localStorage.setItem('user', JSON.stringify({ name: 'User', avatar: '/avatar.png' }))
-    navigate('/')
+    window.location.href = '/auth/google'
   }
 
   return (

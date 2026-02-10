@@ -1,10 +1,15 @@
 import { create } from 'zustand'
 import type { Message, ChatState, SendMessageParams } from '../types/chat'
 import { handleChatError } from '../lib/error-handler'
+import { createParser, type EventSourceMessage } from 'eventsource-parser'
 
 interface ExtendedChatState extends ChatState {
   regenerateMessage: (messageId: string, model: string, useRag: boolean) => Promise<void>
+  streamingContent: string
+  abortStreaming: () => void
 }
+
+let abortController: AbortController | null = null
 
 export const useChatStore = create<ExtendedChatState>((set, get) => ({
   messages: [{
@@ -16,6 +21,15 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
     model: 'llama3:8b'
   }],
   isTyping: false,
+  streamingContent: '',
+
+  abortStreaming: () => {
+    if (abortController) {
+      abortController.abort()
+      abortController = null
+    }
+    set({ isTyping: false, streamingContent: '' })
+  },
 
   sendMessage: async ({ content, model, useRag }: SendMessageParams) => {
     // Add user message
@@ -27,33 +41,85 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
     }
     
     set(state => ({ messages: [...state.messages, userMessage] }))
-    set({ isTyping: true })
+    set({ isTyping: true, streamingContent: '' })
+
+    abortController = new AbortController()
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch('/api/chat/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: content, model, useRag }),
+        signal: abortController.signal
       })
 
       if (!res.ok) {
+        if (res.status === 401) {
+          window.location.href = '/login'
+          return
+        }
         const errorData = await res.json().catch(() => ({}))
         throw new Error(errorData.error || 'Chat request failed')
       }
 
-      const data = await res.json()
+      const reader = res.body?.getReader()
+      if (!reader) {
+        throw new Error('No response body')
+      }
+
+      const decoder = new TextDecoder()
+      let fullContent = ''
+      let sources: string[] = []
+
+      const parser = createParser({
+        onEvent: (event: EventSourceMessage) => {
+          try {
+            const data = JSON.parse(event.data)
+            
+            switch (data.type) {
+              case 'chunk':
+                fullContent += data.content
+                set({ streamingContent: fullContent })
+                break
+              case 'done':
+                sources = data.sources || []
+                break
+              case 'error':
+                throw new Error(data.error)
+            }
+          } catch (e) {
+            console.error('Error parsing SSE data:', e)
+          }
+        }
+      })
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        
+        const chunk = decoder.decode(value, { stream: true })
+        parser.feed(chunk)
+      }
 
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: data.answer,
+        content: fullContent,
         timestamp: new Date(),
-        sources: data.sources,
-        model: model
+        sources,
+        model
       }
 
-      set(state => ({ messages: [...state.messages, aiMessage] }))
+      set(state => ({ 
+        messages: [...state.messages, aiMessage],
+        streamingContent: ''
+      }))
     } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        // User aborted, not an error
+        return
+      }
+      
       handleChatError(err)
       
       const errorMessage: Message = {
@@ -65,7 +131,8 @@ export const useChatStore = create<ExtendedChatState>((set, get) => ({
       
       set(state => ({ messages: [...state.messages, errorMessage] }))
     } finally {
-      set({ isTyping: false })
+      set({ isTyping: false, streamingContent: '' })
+      abortController = null
     }
   },
 

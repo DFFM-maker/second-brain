@@ -1,6 +1,5 @@
-import React from 'react'
 import { LoginForm } from '../components/auth/LoginForm'
-import { Shield, Cpu, Activity, Zap } from 'lucide-react'
+import { Shield, Cpu } from 'lucide-react'
 
 export function LoginPage() {
   return (

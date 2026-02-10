@@ -10,8 +10,10 @@ export interface Message {
 export interface ChatState {
   messages: Message[]
   isTyping: boolean
+  streamingContent: string
   sendMessage: (params: SendMessageParams) => Promise<void>
   clearMessages: () => void
+  abortStreaming: () => void
 }
 
 export interface SendMessageParams {

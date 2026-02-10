@@ -11,6 +11,7 @@ import path from 'path';
 import fs from 'fs';
 import { Ollama } from 'ollama';
 import { createRequire } from 'module';
+import jwt from 'jsonwebtoken';
 const customRequire = createRequire(import.meta.url);
 const parsePDF = customRequire('pdf-parse');
 const { readFile, utils } = customRequire('xlsx');
@@ -24,7 +25,10 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config();
 
+const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-key-change-in-production';
+
 const app = express();
+app.set('trust proxy', 1);
 const port = process.env.PORT || 3000;
 const PostgresStore = pgSession(session);
 const ollama = new Ollama({ host: process.env.OLLAMA_HOST });
@@ -64,14 +68,20 @@ app.use(session({
     secret: process.env.SESSION_SECRET || 'secret',
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 30 * 24 * 60 * 60 * 1000 } // 30 days
+    cookie: {
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+        secure: false, // Set false for development behind proxy
+        sameSite: 'lax',
+        httpOnly: true,
+        path: '/'
+    }
 }));
 
 app.use(passport.initialize());
 app.use(passport.session());
 
 // Serve static files from React app
-app.use(express.static(path.join(__dirname, '../../client/dist')));
+app.use(express.static('/root/second-brain/client/dist'));
 
 // Passport Config
 passport.use(new GoogleStrategy({
@@ -81,15 +91,23 @@ passport.use(new GoogleStrategy({
 },
     async (accessToken, refreshToken, profile, done) => {
         const email = profile.emails?.[0].value;
+        const photo = profile.photos?.[0]?.value;
+        const name = profile.displayName;
+        console.log('Google OAuth attempt for email:', email);
         if (!email) return done(new Error('No email found'));
 
         const userProfile = userProfiles[email];
 
         if (userProfile) {
-            return done(null, { ...userProfile, email });
+            console.log('User authorized:', email);
+            return done(null, { 
+                ...userProfile, 
+                email,
+                photo,
+                name
+            });
         } else {
-            // Deny access or assign guest as requested
-            // I'll deny for security unless user is in json
+            console.log('User NOT authorized - email not in user_profiles.json:', email);
             return done(null, false, { message: 'Unauthorized' });
         }
     }
@@ -107,9 +125,10 @@ passport.deserializeUser((user: any, done) => {
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
 
 app.get('/auth/google/callback',
-    passport.authenticate('google', { failureRedirect: '/login' }),
+    passport.authenticate('google', { failureRedirect: '/login?error=auth_failed' }),
     (req, res) => {
-        res.redirect('/api/me');
+        console.log('Login success, user:', req.user);
+        res.redirect('/');
     }
 );
 
@@ -132,9 +151,90 @@ const isAuthenticated = (req: express.Request, res: express.Response, next: expr
     res.status(401).json({ error: 'Unauthorized' });
 };
 
-// API Endpoints
-app.get('/api/me', isAuthenticated, (req, res) => {
-    res.json(req.user);
+// JWT Auth Helper Functions
+const generateToken = (user: any) => {
+    return jwt.sign(
+        {
+            email: user.email,
+            role: user.role,
+            name: user.name,
+            workspace: user.workspace,
+            rag_collection: user.rag_collection
+        },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+    )
+}
+
+const verifyToken = (token: string) => {
+    try {
+        return jwt.verify(token, JWT_SECRET)
+    } catch {
+        return null
+    }
+}
+
+// Add JWT_SECRET to .env if missing
+if (!process.env.JWT_SECRET) {
+    console.warn('WARNING: JWT_SECRET not set in .env, using default (insecure)')
+}
+
+// Debug endpoint to test token generation
+app.get('/api/debug/token', (req, res) => {
+    const testUser = {
+        role: 'admin',
+        name: 'Test',
+        email: 'test@example.com',
+        workspace: 'test',
+        rag_collection: 'test'
+    }
+    const token = generateToken(testUser)
+    res.json({ token, jwt_secret_length: JWT_SECRET.length })
+});
+
+// API endpoint to get current user (session-based auth)
+app.get('/api/me', (req, res) => {
+    console.log('[API] /api/me called')
+    console.log('[API] isAuthenticated:', req.isAuthenticated())
+    console.log('[API] sessionID:', req.sessionID)
+
+    if (req.isAuthenticated() && req.user) {
+        console.log('[API] User found:', req.user)
+        return res.json(req.user)
+    }
+
+    // Fallback: try JWT for compatibility
+    const authHeader = req.headers.authorization || req.headers['x-access-token'];
+    const token = typeof authHeader === 'string' ? authHeader.replace('Bearer ', '') : null;
+
+    if (token) {
+        const decoded = verifyToken(token);
+        if (decoded) {
+            console.log('[API] JWT verified:', decoded)
+            return res.json(decoded);
+        }
+    }
+
+    console.log('[API] No valid auth found')
+    return res.status(401).json({ error: 'Unauthorized' });
+});
+
+// Debug endpoint - REMOVE IN PRODUCTION
+app.get('/api/debug/session', (req, res) => {
+    console.log('[Debug] Headers:', JSON.stringify(req.headers, null, 2));
+    res.json({
+        isAuthenticated: req.isAuthenticated(),
+        sessionID: req.sessionID,
+        user: req.user,
+        cookies: req.cookies,
+        headers: {
+            cookie: req.headers.cookie,
+            origin: req.headers.origin,
+            referer: req.headers.referer,
+            authorization: req.headers.authorization ? 'present' : 'absent',
+            'x-access-token': req.headers['x-access-token'] ? 'present' : 'absent'
+        }
+    });
 });
 
 app.get('/api/documents', isAuthenticated, async (req, res) => {
@@ -352,7 +452,7 @@ const initDb = async () => {
         `);
 
         // Ensure pgvector extension
-        await client.query('CREATE EXTENSION IF NOT EXISTS vector;');
+        //         await client.query('CREATE EXTENSION IF NOT EXISTS vector;');
 
         // Documents (Existing, ensuring structure)
         await client.query(`
@@ -430,6 +530,111 @@ app.get('/api/chats/:chatId/messages', isAuthenticated, async (req, res) => {
         res.json(result.rows);
     } catch (err: any) {
         res.status(500).json({ error: err.message });
+    }
+});
+
+// Task 2: Implement /api/chat/stream (Streaming RAG Endpoint)
+app.post('/api/chat/stream', isAuthenticated, async (req, res) => {
+    try {
+        const { message, model = 'llama3:8b', useRag = true, chatId: requestedChatId } = req.body;
+        if (!message) return res.status(400).json({ error: 'Message is required' });
+
+        const user = req.user as UserProfile;
+
+        // Ensure Chat Exists
+        let chatId = requestedChatId;
+        if (!chatId) {
+            const chatResult = await pool.query(
+                'INSERT INTO chats (user_email, title) VALUES ($1, $2) RETURNING id',
+                [user.email, message.substring(0, 50)]
+            );
+            chatId = chatResult.rows[0].id;
+        }
+
+        // Save User Message
+        await pool.query(
+            'INSERT INTO messages (chat_id, role, content) VALUES ($1, $2, $3)',
+            [chatId, 'user', message]
+        );
+
+        let prompt = message;
+        let sources: string[] = [];
+
+        if (useRag) {
+            // RAG Logic (same as original)
+            const embeddingResponse = await ollama.embeddings({
+                model: 'nomic-embed-text',
+                prompt: message,
+            });
+            const embedding = embeddingResponse.embedding;
+
+            const terms: string[] = message.split(/\s+/).filter((t: string) => t.length >= 2);
+            const keywordQuery = terms.length > 0
+                ? terms.map((t: string) => `content ILIKE '%${t.replace(/'/g, "''")}%'`).join(' AND ')
+                : '1=1';
+
+            const dbResult = await pool.query(
+                `SELECT filename, content, 
+                 (1 - (embedding <=> $1::vector)) * (CASE WHEN ${keywordQuery} THEN 3.0 ELSE 1.0 END) as similarity
+                 FROM documents
+                 WHERE collection = $2
+                 ORDER BY similarity DESC
+                 LIMIT 15`,
+                [JSON.stringify(embedding), user.rag_collection]
+            );
+
+            const context = dbResult.rows.map(row => row.content).join("\n\n---\n\n");
+            sources = Array.from(new Set(dbResult.rows.map(row => row.filename)));
+
+            prompt = `
+            Sei un ESTRATTORE DATI TECNICI per sistemi industriali.
+            REGOLE: Rispondi in ITALIANO. Se ambiguo, elenca TUTTI i match. 
+            Formato schematico. ZERO INVENZIONE.
+            
+            CONTESTO: ${context}
+            DOMANDA: ${message}
+            RISPOSTA:
+            `;
+        }
+
+        // Set SSE headers
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no');
+
+        let fullResponse = '';
+
+        // Send initial metadata
+        res.write(`data: ${JSON.stringify({ type: 'start', chatId, model })}\n\n`);
+
+        const stream = await ollama.generate({
+            model: model,
+            prompt: prompt,
+            stream: true,
+        });
+
+        for await (const chunk of stream) {
+            const content = chunk.response || '';
+            fullResponse += content;
+
+            res.write(`data: ${JSON.stringify({ type: 'chunk', content })}\n\n`);
+        }
+
+        // Save complete message to database
+        await pool.query(
+            'INSERT INTO messages (chat_id, role, content, sources) VALUES ($1, $2, $3, $4)',
+            [chatId, 'assistant', fullResponse, sources]
+        );
+
+        // Send completion with sources
+        res.write(`data: ${JSON.stringify({ type: 'done', chatId, sources })}\n\n`);
+        res.end();
+
+    } catch (error: any) {
+        console.error('Streaming chat error:', error);
+        res.write(`data: ${JSON.stringify({ type: 'error', error: error.message })}\n\n`);
+        res.end();
     }
 });
 
@@ -537,7 +742,7 @@ app.post('/api/chat', isAuthenticated, async (req, res) => {
 
 // SPA Fallback: serve index.html for any other requests
 app.get(/.*/, (req, res) => {
-    res.sendFile(path.join(__dirname, '../../client/dist/index.html'));
+    res.sendFile('/root/second-brain/client/dist/index.html');
 });
 
 app.listen(port, () => {

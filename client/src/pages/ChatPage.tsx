@@ -7,7 +7,7 @@ import { useScrollAnchor } from '../hooks/useScrollAnchor'
 import { ChevronDown } from 'lucide-react'
 
 export function ChatPage() {
-  const { messages, isTyping, sendMessage, regenerateMessage } = useChatStore()
+  const { messages, isTyping, streamingContent, sendMessage, regenerateMessage } = useChatStore()
   const [selectedModel, setSelectedModel] = useState('llama3:8b-instruct')
   const [useRag, setUseRag] = useState(true)
   
@@ -15,7 +15,7 @@ export function ChatPage() {
 
   useEffect(() => {
     autoScroll()
-  }, [messages, isTyping])
+  }, [messages, isTyping, streamingContent])
 
   const handleSend = async (content: string, files?: File[]) => {
     await sendMessage({
@@ -43,7 +43,21 @@ export function ChatPage() {
             />
           ))}
           
-          {isTyping && (
+          {isTyping && streamingContent && (
+            <div className="max-w-5xl mx-auto px-6">
+              <ChatMessage
+                message={{
+                  id: 'streaming',
+                  role: 'assistant',
+                  content: streamingContent,
+                  timestamp: new Date(),
+                  model: selectedModel
+                }}
+              />
+            </div>
+          )}
+          
+          {isTyping && !streamingContent && (
             <div className="max-w-5xl mx-auto px-6">
               <TypingIndicator />
             </div>

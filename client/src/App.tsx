@@ -5,7 +5,7 @@ import { LibraryPage } from "./pages/LibraryPage"
 import { APIPage } from "./pages/APIPage"
 import { NeuralMapPage } from "./pages/NeuralMapPage"
 import { LoginPage } from "./pages/LoginPage"
-import { ProtectedRoute } from "./components/auth/ProtectedRoute"
+import { ProtectedRoute, AuthDebugPanel } from "./components/auth/ProtectedRoute"
 import { ErrorBoundary } from "./components/ui/ErrorBoundary"
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { KeyboardShortcutsModal } from './components/modals/KeyboardShortcutsModal'
@@ -42,6 +42,7 @@ function App() {
         <AppContent />
       </BrowserRouter>
       <KeyboardShortcutsModal />
+      <AuthDebugPanel />
     </ErrorBoundary>
   )
 }
