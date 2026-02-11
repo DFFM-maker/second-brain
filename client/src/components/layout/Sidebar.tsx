@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/Button";
 import { useChatStore } from "../../stores/chatStore";
+import { SidebarSkeleton } from "../ui/SidebarSkeleton";
 import logoImg from "../../assets/logo_dark.png";
 import { Plus, Archive } from "lucide-react";
 
@@ -14,6 +15,7 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const [, setRecents] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const { clearMessages } = useChatStore();
   const navigate = useNavigate();
 
@@ -28,13 +30,34 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })));
         }
       })
-      .catch((err) => console.error("Error fetching documents:", err));
+      .catch((err) => console.error("Error fetching documents:", err))
+      .finally(() => setIsLoading(false));
   }, []);
 
   const handleNewChat = () => {
     clearMessages();
     navigate("/");
   };
+
+  if (isLoading) {
+    return (
+      <>
+        {isOpen && (
+          <div
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
+            onClick={onClose}
+          />
+        )}
+        <aside className={cn(
+          "flex flex-col h-full bg-black border-r border-zinc-900 shrink-0",
+          "fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-300 md:translate-x-0 md:static md:h-full",
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        )}>
+          <SidebarSkeleton />
+        </aside>
+      </>
+    );
+  }
 
   return (
     <>

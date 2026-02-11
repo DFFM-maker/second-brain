@@ -134,13 +134,12 @@ export function ChatMessage({ message, onRegenerate }: ChatMessageProps) {
           </div>
         )}
 
-        {/* Actions */}
-        {!isUser && (
-          <MessageActions
-            message={message}
-            onRegenerate={onRegenerate ? () => onRegenerate(message.id) : undefined}
-          />
-        )}
+        {/* Actions - Available for all messages on hover */}
+        <MessageActions
+          message={message}
+          onRegenerate={!isUser && onRegenerate ? () => onRegenerate(message.id) : undefined}
+          onEdit={isUser ? () => console.log('Edit not implemented yet') : undefined}
+        />
       </div>
     </div>
   )

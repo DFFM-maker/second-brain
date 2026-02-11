@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom"
+import { Toaster } from 'sonner'
 import { MainLayout } from "./components/layout/MainLayout"
 import { ChatPage } from "./pages/ChatPage"
 import { LibraryPage } from "./pages/LibraryPage"
@@ -43,6 +44,16 @@ function App() {
       </BrowserRouter>
       <KeyboardShortcutsModal />
       <AuthDebugPanel />
+      <Toaster 
+        position="bottom-center"
+        toastOptions={{
+          style: {
+            background: '#27272a',
+            color: '#e4e4e7',
+            border: '1px solid #3f3f46',
+          },
+        }}
+      />
     </ErrorBoundary>
   )
 }

@@ -3,12 +3,16 @@ import { Outlet, useLocation } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { SettingsModal } from "../modals/SettingsModal";
 import { useUIStore } from "../../stores/uiStore";
+import { useSidebarSwipe } from "../../hooks/useMobileOptimizations";
 import { Menu, LogOut } from "lucide-react";
 import { Avatar } from "../ui/Avatar";
 
 export function MainLayout() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const { sidebarOpen, toggleSidebar, closeSidebar } = useUIStore();
+  
+  // Enable swipe gestures for sidebar on mobile
+  useSidebarSwipe(toggleSidebar, closeSidebar, sidebarOpen);
   const [user, setUser] = useState<{ 
     displayName: string; 
     photo: string; 

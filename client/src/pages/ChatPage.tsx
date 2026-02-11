@@ -3,6 +3,7 @@ import { useChatStore } from '../stores/chatStore'
 import { ChatMessage } from '../components/chat/ChatMessage'
 import { ChatInput } from '../components/chat/ChatInput'
 import { TypingIndicator } from '../components/chat/TypingIndicator'
+import { ChatExporter } from '../components/chat/ChatExporter'
 import { useScrollAnchor } from '../hooks/useScrollAnchor'
 import { ChevronDown } from 'lucide-react'
 
@@ -78,7 +79,8 @@ export function ChatPage() {
       )}
 
       {/* Footer Info */}
-      <div className="text-center py-2 bg-black">
+      <div className="flex items-center justify-between px-6 py-2 bg-black border-t border-zinc-900/30">
+         <ChatExporter messages={messages} />
          <p className="text-[9px] text-zinc-700 uppercase font-bold tracking-[0.2em]">
            Secure Environment • Second Brain RAG Context Enabled
          </p>
